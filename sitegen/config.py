@@ -12,7 +12,7 @@ from pathlib import Path
 DEFAULTS: dict = {
     "callsign": "BG5HLC",
     "operator": "",
-    "tagline": "业余无线电 · HF / VHF · QSL via bureau",
+    "tagline": "业余无线电 · HF / VHF · QSL via direct",
     "tagline_en": "",
     "description": "记录我的业余无线电通联、收到的 QSL 卡片、SSTV 图像与设备笔记。",
     "description_en": "",
@@ -26,6 +26,8 @@ DEFAULTS: dict = {
     "license": "",
     "license_en": "",
     "email": "",
+    "phone": "",
+    "monitor": "",
     "qsl_address": "",
     "qsl_address_en": "",
     "github": "",

@@ -82,15 +82,15 @@ content/notes/pota-2026.en.md
 
 ### 3.2 日夜主题
 
-全站使用新版清爽皮肤：`assets/css/site-v2.css` + `assets/js/site-v2.js`。
+全站使用 v3 清爽皮肤：`assets/css/site-v2.css` + `assets/js/site-v2.js`。版式来自设计稿 `preview/bg5hlc-v3.html`，页面结构是多页站点（设计稿是它的单文件演示版）。
 
-右上角是**太阳 / 月亮图标按钮**，切换浅色 / 深色；选择存在浏览器 `localStorage` 的 `bg5hlc-theme` 里，没有手动选择时默认浅色。按钮本身不显示文字，只在 `aria-label` 里保留读屏提示。
+右上角是**太阳 / 月亮图标按钮**，切换浅色 / 深色；选择存在浏览器 `localStorage` 的 `bg5hlc-theme` 里，没有手动选择时跟随系统。按钮本身不显示文字，只在 `aria-label` 里保留读屏提示。
 
 配色在 `assets/css/site-v2.css` 顶部，两套主题各一组：
 
 ```css
-html[data-theme="light"] { --bg: #f6f4ef; --brand: #234d36; --accent: #d96b18; … }
-html[data-theme="dark"]  { --bg: #111614; --brand: #52a375; --accent: #f08c3a; … }
+html[data-theme="light"] { --bg: #f5f2eb; --brand: #1f4e36; --accent: #d46213; … }
+html[data-theme="dark"]  { --bg: #0e1311; --brand: #58b37f; --accent: #f3923f; … }
 ```
 
 > `assets/css/style.css` 和 `assets/js/app.js` 是上一版纸张风的遗留文件，页面已不再加载，保留仅作参考。
@@ -98,11 +98,11 @@ html[data-theme="dark"]  { --bg: #111614; --brand: #52a375; --accent: #f08c3a; �
 ### 3.3 首页结构
 
 - 顶部：呼号 + 导航 tab + `EN` + 日夜切换；
-- 首屏：个人信息（呼号、标语、网格/分区、主力设备、主力天线、QSL 政策）+ 固定 9 行的 ASCII 双人通联动画，可暂停 / 单步；
-- 信息条：台站信息、日志概况（QSO / DXCC / QSL / SSTV 数量）、QSL 政策与联系方式；
-- 电台室：首页直接展示设备和天线表（导航里的「电台室」tab 已移除）；
-- QSL 卡片：最近 6 张，按时间倒序；有图显示大图，没图用 CSS 画卡面；点开进 QSL 页；
-- 页脚：呼号、QTH、构建时间、GitHub。
+- 首屏：`QRV · ON AIR` 状态条、呼号（点击呼号即可复制）、标语 + 网格 / CQ / ITU；下方规格区显示所在地 / QTH、最近通联、常守频率与操作证书；右侧是 16 帧的短波传播 ASCII 动画，支持 1.0x / 2.0x 变速、暂停 / 单步；
+- 首屏下方信息条：台站档案、通联统计（总通联 / DXCC / 纸质 QSL / SSTV）、QSL 交换与联系；
+- 设备与天线：首页直接展示设备和天线表（导航里的「电台室」tab 已移除，`station.html` 仍保留为直达页）；
+- 最新交换 QSL 卡片：最多 6 张，按时间倒序；有图显示大图，没图用 CSS 画卡面；点开可看灯箱大图；
+- 页脚：呼号、QTH、73 标语和最后更新时间（同时写在 HTML 注释和 `<meta name="generator">` 里）。
 
 ### 3.4 字体
 
@@ -144,7 +144,7 @@ html[data-theme="dark"]  { --bg: #111614; --brand: #52a375; --accent: #f08c3a; �
 | `my_height` | | 本台天线架设高度 / 楼层（可留空） | `六楼` |
 | `notes` | | 备注：只写要做的事（如交换 QSL 卡片） | `交换 QSL 卡片` |
 
-通联记录页把每条通联渲染成一张卡片：呼号右侧是频率和 RST 读数，中继参数（上行 / 下行 / 频差 / 亚音）单独一块，本台和对方的 QTH / 设备 / 功率 / 天线 / 架设高度分两栏展示；`notes` 只显示动作、提醒这类真正的备注。中文页面的时间自动换算成北京时间，英文页面显示 UTC。支持搜索、波段/模式筛选和排序；首页不再放通联列表，只有个人信息和 QSL 展示。
+通联记录页把每条通联渲染成一张卡片：呼号右侧是频率和 RST 读数，中继参数（上行 / 下行 / 频差 / 亚音）单独一块，本台和对方的 QTH / 设备 / 功率 / 天线 / 架设高度分两栏展示；`notes` 只显示动作、提醒这类真正的备注。呼号旁边还会标出**这是与该呼号的第几次通联**（按 UTC 时间正序计数，鼠标悬停可看到累计次数）。中文页面的时间自动换算成北京时间，英文页面显示 UTC。支持搜索、波段/模式筛选和排序；首页不再放通联列表，只有个人信息和 QSL 展示。
 
 注意：
 
@@ -212,14 +212,15 @@ summary: 列表页显示的摘要。
 | `country` / `country_en` | 国家（个人信息卡片） |
 | `qth` / `grid` | QTH 与网格坐标 |
 | `cq_zone` / `itu_zone` | CQ / ITU 分区 |
-| `qsl_address` / `qsl_address_en` | 收卡地址（可多行） |
+| `qsl_address` / `qsl_address_en` | 收件地址（首页 QSL 联系卡、电台室） |
 | `license` / `license_en` / `since` | 操作证书与入坑年份 |
-| `email` | 邮箱（卡片与联系区） |
-| `qsl_via` / `qsl_via_en` | QSL 政策 |
+| `email` / `phone` | 邮箱与联系电话（首页 QSL 联系卡） |
+| `monitor` | 常守频率（首页规格区） |
+| `qsl_via` / `qsl_via_en` | QSL 政策文案 |
 | `equipment` / `antennas` | 设备、天线表 |
 | `url` | 部署地址，用于 hreflang 备用链接 |
 
-> 首页的「台站信息 / QSL 联系」区块，以及 `/station.html` 顶部的「个人信息卡片」，都会读这些字段：国家、呼号、QTH、网格、CQ/ITU 分区、邮箱、收卡地址。没填的会显示「待填写」，不会报错。电台室 tab 已从导航移除，设备和天线直接放在首页。
+> 首页的「台站档案 / QSL 交换与联系」区块，以及 `/station.html` 的「联系方式」，都会读这些字段：国家、呼号、QTH、网格、CQ/ITU 分区、邮箱、电话、收件地址、常守频率。没填的会显示「待填写」，不会报错。电台室 tab 已从导航移除，设备和天线直接放在首页。
 
 ### 4.6 导出单文件 HTML（给外部改版）
 
@@ -227,10 +228,13 @@ summary: 列表页显示的摘要。
 
 ```powershell
 python tools/export_qso_design.py                    # 通联卡片页，含真实 + 演示数据
+python tools/export_offline.py                       # 全站单文件离线版：导航、筛选、灯箱、主题都能用
 python tools/export_design.py --page qso.html       # 任意页面，只用演示数据
 ```
 
 输出在 `preview/`。CSS、JS、字体、favicon 全部内联，搜索、筛选、排序、主题切换都能直接用；文件开头的注释标了 CSS 变量和 `.qso-card` 相关样式的位置。改完把 HTML 发回来，再按改动回填到 `sitegen/` 和 `assets/`。
+
+`export_offline.py` 生成的是一个文件装下整站的版本（首页 / 通联 / QSL / SSTV / 随笔及文章详情），页面靠顶部导航切换，图片也内联成 data URI，断网、拷到任何目录双击都能用；因为 QSL / SSTV / 随笔目前只有演示数据，顶部会保留「演示数据」提示条。
 
 ---
 
@@ -273,7 +277,7 @@ python tools/publish.py
 ### 怎么确认发布成功
 
 - 仓库 **Actions** 标签页看 `Build & Deploy` 是否变绿（方式 A）；
-- 页脚右下角的「最近构建 / Built」时间变了就是新版本；
+- 页脚最后的「最后更新时间」、页面源码开头的 `<!-- built … -->` 注释或 `<meta name="generator">` 里的构建时间变了就是新版本；
 - 没变化先 `Ctrl + F5` 强刷（GitHub Pages 有 1～2 分钟 CDN 缓存）。
 
 ### 如果 Actions 一直不跑
@@ -323,7 +327,7 @@ python tools/publish.py
 不会。`--demo` 只读 `demo/` 目录，Actions 跑的是 `python build.py`，只读真实内容。
 
 **Q：想换配色？**
-改 `assets/css/style.css` 顶部两套主题的 CSS 变量即可。
+改 `assets/css/site-v2.css` 顶部两套主题的 CSS 变量即可。
 
 ---
 

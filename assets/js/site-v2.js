@@ -1,11 +1,10 @@
-/* BG5HLC · 首页 v2
-   两件事：日夜主题切换、ASCII 通联动画。
-   通联筛选、SSTV、相册等功能在各自的旧页面里，不在这里。 */
-
+/* BG5HLC · v3 皮肤交互
+   主题切换、呼号复制、16 帧短波传播 ASCII 动画、灯箱、
+   年份筛选、通联搜索/筛选/排序。 */
 (() => {
   "use strict";
 
-  /* ── 日夜主题 ─────────────────────────────────────────── */
+  /* ── 1. 日夜主题 ─────────────────────────────────────── */
 
   const root = document.documentElement;
   const themeButton = document.getElementById("theme-toggle");
@@ -20,9 +19,8 @@
     const paint = (theme) => {
       root.setAttribute("data-theme", theme);
       root.setAttribute("data-theme-mode", theme);
-      const label = labels[theme] || theme;
-      themeButton.setAttribute("aria-label", label);
-      if (meta) meta.setAttribute("content", theme === "dark" ? "#111614" : "#f6f4ef");
+      themeButton.setAttribute("aria-label", labels[theme] || theme);
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#0e1311" : "#f5f2eb");
     };
 
     paint(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
@@ -38,71 +36,386 @@
     });
   }
 
-  /* ── ASCII 双人通联动画 ───────────────────────────────── */
+  /* ── 2. 呼号一键复制 ─────────────────────────────────── */
 
-  const FRAMES = [
+  const copyButton = document.getElementById("copy-call-btn");
+  const copyToast = document.getElementById("copy-toast");
+  if (copyButton) {
+    const copied = copyButton.dataset.copied || "Copied!";
+    let toastTimer = null;
+    const fallbackCopy = (text) => {
+      try {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        return ok;
+      } catch (error) {
+        return false;
+      }
+    };
+    const copiedFeedback = () => {
+      if (!copyToast) return;
+      copyToast.textContent = copied;
+      copyToast.classList.add("is-visible");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        copyToast.classList.remove("is-visible");
+        copyToast.textContent = "";
+      }, 1400);
+    };
+    const copy = () => {
+      const text = copyButton.dataset.call || "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(copiedFeedback)
+          .catch(() => {
+            if (fallbackCopy(text)) copiedFeedback();
+          });
+      } else if (fallbackCopy(text)) {
+        copiedFeedback();
+      }
+    };
+    copyButton.addEventListener("click", copy);
+  }
+
+  /* ── 3. 16 帧电离层短波传播 ASCII 动画 ───────────────── */
+
+const FRAMES = [
     {
-      label: "1/4 · CQ CQ DE BG5HLC K",
+      label: "01/16 · STANDBY · 7.030 MHz CW",
+      swr: "SWR 1.1:1 · RX",
       lines: [
-        "          .----.      [ IONOSPHERE ]      .----.          ",
-        "         (  *   ) ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~(      )         ",
-        "     |    '----'                          '----'    |     ",
-        "   --|--  )))   CQ CQ CQ DE BG5HLC K              --|--   ",
-        "     |  )))                                         |     ",
-        "   [===]    O_                                    [===]   ",
-        "   |TX |   /|\\  _                                 |RX |   ",
-        "  _|___|_  / \\ [Key]                             _|___|_  ",
-        "  BG5HLC (Hangzhou)                              JA1KWF   ",
-      ],
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\                                                     /\   ",
+        "  /||\                                                   /||\  ",
+        "   ||                                                     ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | S0 [....]|   O                 |[....] S0 |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]                          _|__|_ ",
+        "  PM00 · HANGZHOU                                 TOKYO · PM95 ",
+        "  BG5HLC (100W DIPOLE)                           JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
     },
     {
-      label: "2/4 · IONOSPHERE PATH · 7.030 MHz",
+      label: "02/16 · KEY DOWN · CQ DE BG5HLC",
+      swr: "SWR 1.2:1 · TX 100W",
       lines: [
-        "          .----.      [ IONOSPHERE ]      .----.          ",
-        "         (      ) ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~(  *   )         ",
-        "     |    '----'      ·-·-  7.030MHz      '----'    |     ",
-        "   --|--                                      ((( --|--   ",
-        "     |                                          ((( |     ",
-        "   [===]    _O                                   ! _O     ",
-        "   |RX |   /|\\                                    /|\\     ",
-        "  _|___|_  / \\                                    / \\     ",
-        "  BG5HLC (Hangzhou)                              JA1KWF   ",
-      ],
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\  ))                                                 /\   ",
+        "  /||\ )))                                               /||\  ",
+        "   ||  ))    -·-· --·-  (CQ)                              ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | TX [||||]|   O_                |[....] S0 |  |____| ",
+        "  |  |   '----------'  /|  [*]            '----------'   |  |  ",
+        " _|__|_               _/ \_[=]                          _|__|_ ",
+        "  PM00 · HANGZHOU                                 TOKYO · PM95 ",
+        "  BG5HLC (100W DIPOLE)                           JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
     },
     {
-      label: "3/4 · JA1KWF · RST 599",
+      label: "03/16 · SKY-WAVE ASCENT · 18° TAKEOFF",
+      swr: "SWR 1.2:1 · TX 100W",
       lines: [
-        "          .----.      [ IONOSPHERE ]      .----.          ",
-        "         (      ) ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~(  *   )         ",
-        "     |    '----'                          '----'    |     ",
-        "   --|--                 BG5HLC DE JA1KWF 599 ((( --|--   ",
-        "     |                                        (((   |     ",
-        "   [===]    _O                                   _O       ",
-        "   |RX |   /|\\                                _  /|\\      ",
-        "  _|___|_  / \\                              [Key]/ \\      ",
-        "  BG5HLC (Hangzhou)                              JA1KWF   ",
-      ],
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *   .        ·   .     *     .      *      '.     ",
+        "   /\  )))   .//                                          /\   ",
+        "  /||\ )))) .//   CQ CQ DE BG5HLC                        /||\  ",
+        "   ||  ))) //                                             ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | TX [||||]|   O_                |[....] S0 |  |____| ",
+        "  |  |   '----------'  /|  [*]            '----------'   |  |  ",
+        " _|__|_               _/ \_[=]                          _|__|_ ",
+        "  PM00 · HANGZHOU                                 TOKYO · PM95 ",
+        "  BG5HLC (100W DIPOLE)                           JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
     },
     {
-      label: "4/4 · QSL CONFIRMED · TU 73",
+      label: "04/16 · F2 LAYER REFRACTION · EAST CHINA SEA",
+      swr: "SWR 1.2:1 · TX 100W",
       lines: [
-        "          .----.      [ IONOSPHERE ]      .----.          ",
-        "         (  *   ) ~ ~ ~ ~ * 73 * ~ ~ ~ ~ (  *   )         ",
-        "     |    '----'                          '----'    |     ",
-        "   --|--  )))      QSL CONFIRMED · TU 73!     ((( --|--   ",
-        "     |                                              |     ",
-        "   [===]   \\O/                                   \\O/      ",
-        "   |73!|    |                                     |       ",
-        "  _|___|_  / \\                                   / \\      ",
-        "  BG5HLC (Hangzhou)                              JA1KWF   ",
-      ],
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *   .  *===* ·   .     *     .      *      '.     ",
+        "   /\          .////'    '\\.                             /\   ",
+        "  /||\       .//'   CQ CQ DE BG5HLC K                    /||\  ",
+        "   ||      .//'                                           ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | TX [||||]|   O_                |[....] S1 |  |____| ",
+        "  |  |   '----------'  /|  [*]            '----------'   |  |  ",
+        " _|__|_               _/ \_[=]                          _|__|_ ",
+        "  PM00 · HANGZHOU                                 TOKYO · PM95 ",
+        "  BG5HLC (100W DIPOLE)                           JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
     },
+    {
+      label: "05/16 · DOWNLINK ARRIVAL · JA1KWF RX",
+      swr: "SWR 1.1:1 · RX S9",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *   .  *===* ·   .     *     .      *      '.     ",
+        "   /\          .////'    '\\.                         ((( /\   ",
+        "  /||\       .//'            '\\.   CQ DE BG5HLC K   ((((/||\  ",
+        "   ||      .//'                  '\\.                 ((( ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | RX [....]|   O                 |[||||] S9 |  |____| ",
+        "  |  |   '----------'  /|\  _           !  '----------'   |  |  ",
+        " _|__|_               _/ \_[=]          \O/              _|__|_ ",
+        "  PM00 · HANGZHOU                                 TOKYO · PM95 ",
+        "  BG5HLC (100W DIPOLE)                           JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "06/16 · DECODED · JA1KWF PREPARING REPLY",
+      swr: "SWR 1.1:1 · RX",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\                                                     /\   ",
+        "  /||\                         [ DECODE: BG5HLC ]        /||\  ",
+        "   ||                                                     ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | RX [....]|   O                 |[||..] S5 |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _  _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]/|\          TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "07/16 · JA1KWF KEYING · BG5HLC DE JA1KWF",
+      swr: "SWR 1.1:1 · RX",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\                                                 ((  /\   ",
+        "  /||\                                               ((( /||\  ",
+        "   ||                              ·--- ·- ·---- (JA1) (( ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | RX [....]|   O                 |[||||] TX |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]           [*] _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]  |\         TOKYO ",
+        "  BG5HLC (100W DIPOLE)                       / \ JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "08/16 · RETURN PATH · RST 599 SENT",
+      swr: "SWR 1.1:1 · RX S7",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   *===* *     .      *      '.     ",
+        "   /\                       .//'  '\\.                ((( /\   ",
+        "  /||\      BG5HLC DE JA1KWF UR 599 599 K            ((((/||\  ",
+        "   ||                                                 ((( ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | RX [||..]|   O                 |[||||] TX |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]           [*] _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]  |\         TOKYO ",
+        "  BG5HLC (100W DIPOLE)                       / \ JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "09/16 · STRONG SIGNAL · S9+10dB IN HANGZHOU",
+      swr: "SWR 1.1:1 · RX S9+",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   *===* *     .      *      '.     ",
+        "   /\ )))                   .//'  '\\.                    /\   ",
+        "  /||\))))   BG5HLC DE JA1KWF UR 599 599 K               /||\  ",
+        "   || )))  .//'                      '\\.                 ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | RX [||||]|  !O                 |[....] S0 |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _  _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]/|\          TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "10/16 · REPORT EXCHANGE · R 599 TU",
+      swr: "SWR 1.2:1 · TX 100W",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\  )))   .//                                          /\   ",
+        "  /||\ )))) .//   JA1KWF DE BG5HLC R 599 599 QSL?        /||\  ",
+        "   ||  ))) //                                             ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | TX [||||]|   O_                |[....] S2 |  |____| ",
+        "  |  |   '----------'  /|  [*]            '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _  _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]/|\          TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "11/16 · FULL DUPLEX PATH · 1,850 KM",
+      swr: "SWR 1.2:1 · TX 100W",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *   .  *===* ·   .     *     .      *      '.     ",
+        "   /\          .////'    '\\.                         ((( /\   ",
+        "  /||\       .//'  R 599 599 QSL?   '\\.             ((((/||\  ",
+        "   ||      .//'                          '\\.         ((( ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | TX [||||]|   O_                |[||||] S9 |  |____| ",
+        "  |  |   '----------'  /|  [*]            '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _  _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]/|\          TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "12/16 · QSL VIA BUREAU CONFIRMED",
+      swr: "SWR 1.1:1 · RX S9",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   *===* *     .      *      '.     ",
+        "   /\ )))                   .//'  '\\.                ((( /\   ",
+        "  /||\))))       R QSL SURE VIA BUREAU · 73!         ((((/||\  ",
+        "   || )))  .//'                      '\\.             ((( ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | RX [||||]|   O                 |[||||] TX |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]           [*] _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]  |\         TOKYO ",
+        "  BG5HLC (100W DIPOLE)                       / \ JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "13/16 · FINAL 73 · --··· ···--",
+      swr: "SWR 1.2:1 · TX 100W",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    . * 73 * ·   * 73 *     .      *      '.     ",
+        "   /\  )))                                            ((( /\   ",
+        "  /||\ ))))       TU FER QSO · 73 DE BG5HLC SK       ((((/||\  ",
+        "   ||  )))         --···  ···--  ···-·-               ((( ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | TX [||||]|  \O/                |[||||] S9 |  |____| ",
+        "  |  |   '----------'   |   _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _ \O/          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=] |           TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "14/16 · QSO LOGGED · ADIF SAVED",
+      swr: "LOGGED · 599/599",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\                                                     /\   ",
+        "  /||\         [ QSO LOGGED: JA1KWF · 40m CW ]           /||\  ",
+        "   ||            [ RST: 599 / 599 · QSL: YES ]            ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | OK [====]|  \O/                |[====] OK |  |____| ",
+        "  |  |   '----------'   |   _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _ \O/          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=] |           TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "15/16 · QSL CARD DISPATCHED",
+      swr: "QSL · BUREAU",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\                                                     /\   ",
+        "  /||\            .-----------------------.              /||\  ",
+        "   ||             | QSL · BG5HLC -> JA1KWF|               ||   ",
+        "   ||             '-----------------------'               ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | S0 [....]|   O                 |[....] S0 |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _  _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]/|\          TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    },
+    {
+      label: "16/16 · QRZ? · LISTENING ON 40M",
+      swr: "SWR 1.1:1 · QRV",
+      lines: [
+        "       . - ~ ~ ~ ~ [ F2 IONOSPHERE · 320km ] ~ ~ ~ ~ - .       ",
+        "     .'   .  *    .       ·   .     *     .      *      '.     ",
+        "   /\                                                     /\   ",
+        "  /||\                  QRZ? DE BG5HLC                   /||\  ",
+        "   ||                                                     ||   ",
+        "   ||                                                     ||   ",
+        "  _||_    .--------.                       .--------.    _||_  ",
+        " |TXRX|  | 7.030MHz |                     | 7.030MHz |  |TXRX| ",
+        " |____|  | S0 [....]|   O                 |[....] S0 |  |____| ",
+        "  |  |   '----------'  /|\  _             '----------'   |  |  ",
+        " _|__|_               _/ \_[=]            _  _O          _|__|_ ",
+        "  PM00 · HANGZHOU                        [=]/|\          TOKYO ",
+        "  BG5HLC (100W DIPOLE)                      / \  JA1KWF (100W) ",
+        " ------------------------------------------------------------- "
+      ]
+    }
   ];
 
   const canvas = document.getElementById("ascii-canvas");
-  const status = document.getElementById("ascii-status");
+  const statusEl = document.getElementById("ascii-status");
+  const swrEl = document.getElementById("ascii-swr");
   const pauseButton = document.getElementById("ascii-pause");
   const stepButton = document.getElementById("ascii-step");
+  const speedButton = document.getElementById("ascii-speed");
 
   if (canvas) {
     const reduceMotion =
@@ -112,22 +425,36 @@
 
     let index = 0;
     let playing = !reduceMotion;
+    let fast = false;
+    let timer = null;
 
-    const render = () => {
+    const renderFrame = () => {
       const frame = FRAMES[index % FRAMES.length];
       canvas.innerHTML = frame.lines
         .map((line) =>
           line
-            .replace(/(\)\)\)|\(\(\(|\* 73 \*)/g, '<span class="c-wave">$1</span>')
-            .replace(
-              /(CQ CQ CQ DE BG5HLC K|BG5HLC DE JA1KWF 599|QSL CONFIRMED · TU 73!)/g,
-              '<span class="c-msg">$1</span>'
-            )
-            .replace(/(\[ IONOSPHERE \])/g, '<span class="c-sky">$1</span>')
-            .replace(/(BG5HLC \(Hangzhou\)|JA1KWF)/g, '<span class="c-call">$1</span>')
+            .replace(/(\)\)\)\)|\)\)\)|\)\)|\(\(\(\(|\(\(\(|\(\(|\*===\*|\* 73 \*|\[\*\])/g, '<span class="c-wave">$1</span>')
+            .replace(/(CQ CQ DE BG5HLC K|CQ CQ DE BG5HLC|CQ DE BG5HLC K|BG5HLC DE JA1KWF UR 599 599 K|JA1KWF DE BG5HLC R 599 599 QSL\?|R 599 599 QSL\?|R QSL SURE VIA BUREAU · 73!|TU FER QSO · 73 DE BG5HLC SK|\[ QSO LOGGED: JA1KWF · 40m CW \]|\[ RST: 599 \/ 599 · QSL: YES \]|QRZ\? DE BG5HLC|\[ DECODE: BG5HLC \])/g, '<span class="c-msg">$1</span>')
+            .replace(/(\[ F2 IONOSPHERE · 320km \])/g, '<span class="c-sky">$1</span>')
+            .replace(/(BG5HLC|JA1KWF|PM00 · HANGZHOU|TOKYO · PM95)/g, '<span class="c-call">$1</span>')
+            .replace(/(\[\|\|\|\|\]|\[\|\|\.\.\]|\[====\]|7\.030MHz)/g, '<span class="c-meter">$1</span>')
         )
         .join("\n");
-      if (status) status.textContent = frame.label;
+      if (statusEl) {
+        statusEl.textContent = frame.label;
+        statusEl.title = frame.label;
+      }
+      if (swrEl) swrEl.textContent = frame.swr;
+    };
+
+    const startTimer = () => {
+      if (timer) clearInterval(timer);
+      if (reduceMotion) return;
+      timer = setInterval(() => {
+        if (!playing) return;
+        index += 1;
+        renderFrame();
+      }, fast ? 300 : 600);
     };
 
     if (pauseButton) {
@@ -141,22 +468,25 @@
     if (stepButton) {
       stepButton.addEventListener("click", () => {
         index += 1;
-        render();
+        renderFrame();
       });
     }
 
-    render();
-
-    if (!reduceMotion) {
-      setInterval(() => {
-        if (!playing) return;
-        index += 1;
-        render();
-      }, 1200);
+    if (speedButton) {
+      const slow = speedButton.dataset.slow || "1.0x";
+      const quick = speedButton.dataset.fast || "2.0x";
+      speedButton.addEventListener("click", () => {
+        fast = !fast;
+        speedButton.textContent = fast ? quick : slow;
+        startTimer();
+      });
     }
+
+    renderFrame();
+    startTimer();
   }
 
-  /* ── QSL 灯箱 ─────────────────────────────────────────── */
+  /* ── 4. QSL / SSTV 灯箱 ──────────────────────────────── */
 
   const lightbox = document.getElementById("lightbox-v2");
   if (lightbox) {
@@ -202,7 +532,7 @@
     });
   }
 
-  /* ── QSL / SSTV 年份筛选 ───────────────────────────────── */
+  /* ── 5. QSL / SSTV 年份筛选 ──────────────────────────── */
 
   const yearSelect = document.getElementById("gallery-year");
   if (yearSelect) {
@@ -223,7 +553,7 @@
     });
   }
 
-  /* ── 通联筛选与排序 ───────────────────────────────────── */
+  /* ── 6. 通联筛选与排序 ───────────────────────────────── */
 
   const qsoGrid = document.getElementById("qso-grid");
   if (qsoGrid) {
@@ -232,7 +562,6 @@
     const band = document.getElementById("qso-band");
     const mode = document.getElementById("qso-mode");
     const sort = document.getElementById("qso-sort");
-    const reset = document.getElementById("qso-reset");
     const count = document.getElementById("qso-count");
     const tools = document.querySelector(".filter-bar");
     const template = (tools && tools.dataset.count) || "{n} / {total}";
@@ -283,16 +612,6 @@
     if (band) band.addEventListener("change", applyFilters);
     if (mode) mode.addEventListener("change", applyFilters);
     if (sort) sort.addEventListener("change", sortCards);
-
-    if (reset) {
-      reset.addEventListener("click", () => {
-        if (search) search.value = "";
-        if (band) band.value = "";
-        if (mode) mode.value = "";
-        if (sort) sort.value = "date-desc";
-        sortCards();
-      });
-    }
 
     applyFilters();
   }

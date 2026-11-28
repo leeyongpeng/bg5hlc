@@ -196,6 +196,21 @@ def load_qso(path: Path) -> list[dict]:
         return []
 
     rows.sort(key=lambda r: (r["date_obj"], r["time"]), reverse=True)
+    return number_contacts(rows)
+
+
+def number_contacts(rows: list[dict]) -> list[dict]:
+    """标出「与同一呼号的第几次通联」，按 UTC 时间正序数，1 表示第一次。
+
+    结果写进每行的 contact_seq / contact_total，行本身的排列顺序不变。
+    """
+    totals = Counter(row["call"] for row in rows)
+    seen: Counter[str] = Counter()
+    for row in sorted(rows, key=lambda r: (r["date_obj"], r["time"])):
+        call = row["call"]
+        seen[call] += 1
+        row["contact_seq"] = seen[call]
+        row["contact_total"] = totals[call]
     return rows
 
 
