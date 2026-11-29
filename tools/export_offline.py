@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import html as html_lib
+import io
 import re
 import sys
 from pathlib import Path
@@ -28,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import export_design  # noqa: E402
-from sitegen import build, strings  # noqa: E402
+from sitegen import build, data, strings  # noqa: E402
 
 OUT_DIR = ROOT / "preview"
 
@@ -260,9 +261,8 @@ def _merged_qso_rows(demo_path: Path, real_path: Path) -> None:
     """真实日志排在演示数据前面，按 日期 + 时间 + 呼号 去重。"""
 
     def read(path: Path) -> tuple[list[str], list[dict]]:
-        with path.open("r", encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            return list(reader.fieldnames or []), list(reader)
+        reader = csv.DictReader(io.StringIO(data.read_csv_text(path), newline=""))
+        return list(reader.fieldnames or []), list(reader)
 
     demo_fields, demo_rows = read(demo_path)
     real_fields, real_rows = read(real_path)

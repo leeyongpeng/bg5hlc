@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import csv
+import io
+import re
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
@@ -119,6 +121,28 @@ def parse_date(raw) -> date | None:
     return None
 
 
+def normalize_time(raw) -> str:
+    """把时间统一成 `HH:MM`。
+
+    Excel 保存 CSV 时可能写成 `9:52`、`09:52:00` 或纯数字 `0952`，
+    统一补零，排序和「北京时间 / UTC」换算才不会被个别行漏掉。
+    认不出来的原样返回，至少不会丢内容。
+    """
+    text = _text(raw).replace("：", ":")
+    if not text:
+        return ""
+    match = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?", text)
+    if match:
+        hour, minute = int(match.group(1)), int(match.group(2))
+    elif re.fullmatch(r"\d{4}", text):
+        hour, minute = int(text[:2]), int(text[2:])
+    else:
+        return text
+    if hour > 23 or minute > 59:
+        return text
+    return f"{hour:02d}:{minute:02d}"
+
+
 def normalize_band(raw) -> str:
     text = _text(raw).lower().replace(" ", "")
     if not text:
@@ -148,7 +172,7 @@ def _canonical_row(raw: dict) -> dict:
     parsed = parse_date(row.get("date"))
     row["date_obj"] = parsed
     row["date"] = parsed.isoformat() if parsed else _text(row.get("date"))
-    row["time"] = _text(row.get("time"))[:5]
+    row["time"] = normalize_time(row.get("time"))
     row["call"] = _text(row.get("call")).upper()
     row["band"] = normalize_band(row.get("band"))
     row["mode"] = _text(row.get("mode")).upper()
@@ -175,6 +199,19 @@ def _canonical_row(raw: dict) -> dict:
     return row
 
 
+def read_csv_text(path: Path) -> str:
+    """读 CSV 文本：先按 UTF-8（可带 BOM），失败再按 GB18030。
+
+    Excel 中文版「另存为 → CSV（逗号分隔）」默认用系统 ANSI 编码（GBK），
+    这里兜一层，免得日志因为保存方式不同就整份读不出来。
+    """
+    raw = path.read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("gb18030")
+
+
 def load_qso(path: Path) -> list[dict]:
     """读取通联 CSV；文件不存在、只有表头或格式有误都返回空列表。"""
     if not path.is_file():
@@ -182,15 +219,14 @@ def load_qso(path: Path) -> list[dict]:
 
     rows: list[dict] = []
     try:
-        with path.open("r", encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            for raw in reader:
-                if not any(_text(v) for v in raw.values()):
-                    continue
-                row = _canonical_row(raw)
-                if not row["call"] or not row["date_obj"]:
-                    continue
-                rows.append(row)
+        reader = csv.DictReader(io.StringIO(read_csv_text(path), newline=""))
+        for raw in reader:
+            if not any(_text(v) for v in raw.values()):
+                continue
+            row = _canonical_row(raw)
+            if not row["call"] or not row["date_obj"]:
+                continue
+            rows.append(row)
     except (csv.Error, UnicodeDecodeError) as exc:
         print(f"  ! 读取 {path.name} 失败：{exc}")
         return []
@@ -200,7 +236,7 @@ def load_qso(path: Path) -> list[dict]:
 
 
 def number_contacts(rows: list[dict]) -> list[dict]:
-    """标出「与同一呼号的第几次通联」，按 UTC 时间正序数，1 表示第一次。
+    """标出「与同一呼号的第几次通联」，按时间正序数，1 表示第一次。
 
     结果写进每行的 contact_seq / contact_total，行本身的排列顺序不变。
     """

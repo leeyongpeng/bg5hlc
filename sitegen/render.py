@@ -109,19 +109,19 @@ def _rst(row: dict) -> str:
 
 
 def _qso_when(date_txt: str, time_txt: str, lang: str) -> str:
-    """通联时间：CSV 里统一存 UTC，中文页面换算成北京时间显示。"""
+    """通联时间：CSV 里填的是**北京时间**（UTC+8），英文页面换算成 UTC 显示。"""
     if not time_txt:
         return date_txt
     if date_txt:
         try:
-            moment = datetime.strptime(f"{date_txt} {time_txt}", "%Y-%m-%d %H:%M")
+            moment = datetime.strptime(f"{date_txt} {time_txt}", "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
         except ValueError:
             moment = None
         if moment:
             if lang == "zh":
-                local = moment.replace(tzinfo=timezone.utc).astimezone(TZ)
-                return f"{local:%Y-%m-%d} · {local:%H:%M} 北京时间"
-            return f"{moment:%Y-%m-%d} · {moment:%H:%M} UTC"
+                return f"{moment:%Y-%m-%d} · {moment:%H:%M} 北京时间"
+            utc = moment.astimezone(timezone.utc)
+            return f"{utc:%Y-%m-%d} · {utc:%H:%M} UTC"
     return " · ".join(x for x in (date_txt, time_txt) if x)
 
 
@@ -730,7 +730,7 @@ def _qso_card(row: dict, lang: str) -> str:
     if grid:
         badges += f'<span class="badge badge-grid">{esc(grid)}</span>'
 
-    # 与同一呼号的第几次通联：计数在数据层按 UTC 时间正序算好。
+    # 与同一呼号的第几次通联：计数在数据层按时间正序算好。
     seq_badge = ""
     seq = row.get("contact_seq") or 0
     if seq:

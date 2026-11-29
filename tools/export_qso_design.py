@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import sys
 from pathlib import Path
 
@@ -25,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import export_design  # noqa: E402
-from sitegen import build  # noqa: E402
+from sitegen import build, data  # noqa: E402
 
 OUT_DIR = ROOT / "preview"
 
@@ -56,9 +57,8 @@ BANNER = """<!--
 
 
 def _read_rows(path: Path) -> tuple[list[str], list[dict]]:
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        return list(reader.fieldnames or []), list(reader)
+    reader = csv.DictReader(io.StringIO(data.read_csv_text(path), newline=""))
+    return list(reader.fieldnames or []), list(reader)
 
 
 def _write_rows(path: Path, fields: list[str], rows: list[dict]) -> None:

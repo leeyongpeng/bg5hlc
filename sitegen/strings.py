@@ -150,8 +150,8 @@ STRINGS: dict[str, tuple[str, str]] = {
         "The log is just a table. Add a row like this in data/qso.csv:",
     ),
     "empty.qso_note": (
-        "时间一律用 UTC；中继参数填 uplink / offset / ctcss，本台与对方设备分别填 rig、antenna 和 their_* 列；备注只写要做的事，比如交换 QSL 卡片。",
-        "Times are UTC. Put repeater details in uplink/offset/ctcss, your gear in rig/antenna, theirs in their_*; use notes only for actions such as exchanging QSL cards.",
+        "时间按北京时间（UTC+8）填写，英文页会自动换算成 UTC；中继参数填 uplink / offset / ctcss，本台与对方设备分别填 rig、antenna 和 their_* 列；备注只写要做的事，比如交换 QSL 卡片。",
+        "Times are Beijing time (UTC+8); English pages convert them to UTC. Put repeater details in uplink/offset/ctcss, your gear in rig/antenna, theirs in their_*; use notes only for actions such as exchanging QSL cards.",
     ),
     "empty.card_hint": (
         "在该目录下新建一个 .md（可复制 _template.md），把图片放在同一目录。",
