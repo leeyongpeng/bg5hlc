@@ -262,8 +262,8 @@ def layout(
             f'<link rel="alternate" hreflang="en" href="{esc(base + "/en/" + page_path)}">'
         )
 
-    # 访问人次用 Abacus（abacus.jasoncameron.dev）的显式 key：
-    # 线上每次页面访问 +1；本地预览只读取当前数字，不计数。
+    # 独立访客（UV）用 Abacus 的显式 key，并用浏览器 localStorage 去重：
+    # 同一个浏览器只 hit 一次，之后只 get；本地预览不计数。
     site_url = urlparse(str(cfg.get("url") or ""))
     counter_meta = ""
     if site_url.hostname:
@@ -271,7 +271,7 @@ def layout(
             r"[^a-z0-9]+", "-", f"{site_url.hostname}{site_url.path}".lower()
         ).strip("-")
         counter_meta = (
-            f'<meta name="site-counter" content="bg5hlc/{esc(slug)}">'
+            f'<meta name="site-counter" content="bg5hlc/{esc(slug)}-uv">'
             f'<meta name="site-host" content="{esc(site_url.hostname)}">'
         )
 

@@ -85,7 +85,7 @@
     copyButton.addEventListener("click", copy);
   }
 
-  /* ── 3. 访问人次（Abacus 计数） ─────────────────────── */
+  /* ── 3. 独立访客（Abacus + localStorage 去重） ──────── */
 
   const counterMeta = document.querySelector('meta[name="site-counter"]');
   const siteHostMeta = document.querySelector('meta[name="site-host"]');
@@ -94,11 +94,28 @@
     const visitBox = document.getElementById("site-visits");
     const visitValue = document.getElementById("site-visit-count");
     const production = siteHostMeta && location.hostname === siteHostMeta.content;
-    const mode = production ? "hit" : "get";
+    const storageKey = "bg5hlc-uv";
+
+    /* 同一个浏览器只计一次：首次访问 hit，之后都只 get 读取。 */
+    let seen = false;
+    let remember = true;
+    try {
+      seen = localStorage.getItem(storageKey) === "1";
+    } catch (error) {
+      remember = false;
+    }
+    const mode = production && !seen && remember ? "hit" : "get";
     fetch(`https://abacus.jasoncameron.dev/${mode}/${namespace}/${key}`, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (!data || typeof data.value !== "number") return;
+        if (production && mode === "hit") {
+          try {
+            localStorage.setItem(storageKey, "1");
+          } catch (error) {
+            /* 隐私模式下忽略 */
+          }
+        }
         if (!visitBox || !visitValue) return;
         visitValue.textContent = data.value.toLocaleString();
         visitBox.style.display = "inline";
