@@ -29,8 +29,11 @@ STRINGS: dict[str, tuple[str, str]] = {
     "home.section_latest": ("最新通联", "Latest QSOs"),
     "home.section_qsl": ("最新交换 QSL 卡片", "Latest QSL cards"),
     "home.v3_status": ("QRV · ON AIR", "QRV · ON AIR"),
-    "home.v3_visits": ("访客 {n} 人", "{n} visitors"),
-    "home.v3_visits_title": ("本站独立访客", "Unique visitors"),
+    "home.v3_visits": ("今日 {today} 人 · 累计 {total} 人", "Today {today} · Total {total}"),
+    "home.v3_visits_title": (
+        "本站独立访客 · 北京时间每天 0 点重置今日",
+        "Unique visitors · today resets at Beijing midnight",
+    ),
     "home.v3_title": ("业余无线电个人台站", "Amateur Radio Station"),
     "home.v3_copy": ("复制呼号", "Copy call"),
     "home.v3_copied": ("已复制!", "Copied!"),

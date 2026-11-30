@@ -596,7 +596,12 @@ def page_home(ctx: Ctx, lang: str, prefix: str, page_path: str) -> str:
         x for x in (latest.get("call", ""), latest.get("date", "")) if x
     )
     monitor = str(cfg.get("monitor") or "").strip()
-    visits = S.fmt(lang, "home.v3_visits", n='<b id="site-visit-count">—</b>')
+    visits = S.fmt(
+        lang,
+        "home.v3_visits",
+        today='<b id="site-visits-today">—</b>',
+        total='<b id="site-visits-total">—</b>',
+    )
 
     specs = "".join(
         [

@@ -85,18 +85,23 @@
     copyButton.addEventListener("click", copy);
   }
 
-  /* ── 3. 独立访客（Abacus + localStorage 去重） ──────── */
+  /* ── 3. 今日 / 累计独立访客（Abacus + localStorage） ── */
 
   const counterMeta = document.querySelector('meta[name="site-counter"]');
   const siteHostMeta = document.querySelector('meta[name="site-host"]');
   if (counterMeta && counterMeta.content) {
     const [namespace, key] = counterMeta.content.split("/");
     const visitBox = document.getElementById("site-visits");
-    const visitValue = document.getElementById("site-visit-count");
+    const todayBox = document.getElementById("site-visits-today");
+    const totalBox = document.getElementById("site-visits-total");
     const production = siteHostMeta && location.hostname === siteHostMeta.content;
-    const storageKey = "bg5hlc-uv";
 
-    /* 同一个浏览器只计一次：首次访问 hit，之后都只 get 读取。 */
+    /* 北京时间（UTC+8，无夏令时）的日期，过零点后 key 自动换新 */
+    const beijing = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const today = beijing.toISOString().slice(0, 10);
+    const storageKey = "bg5hlc-uv-" + today;
+
+    /* 同一浏览器同一天只 hit 一次；刷新只 get。 */
     let seen = false;
     let remember = true;
     try {
@@ -105,20 +110,29 @@
       remember = false;
     }
     const mode = production && !seen && remember ? "hit" : "get";
-    fetch(`https://abacus.jasoncameron.dev/${mode}/${namespace}/${key}`, { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!data || typeof data.value !== "number") return;
-        if (production && mode === "hit") {
+    const base = "https://abacus.jasoncameron.dev";
+
+    const read = (suffix) =>
+      fetch(`${base}/${mode}/${namespace}/${key}-${suffix}`, { cache: "no-store" })
+        .then((response) => {
+          if (response.status === 404) return { value: 0 };
+          return response.ok ? response.json() : null;
+        })
+        .catch(() => null);
+
+    Promise.all([read("d-" + today), read("total")])
+      .then(([daily, total]) => {
+        if (!daily && !total) return;
+        if (production && mode === "hit" && daily && total) {
           try {
             localStorage.setItem(storageKey, "1");
           } catch (error) {
             /* 隐私模式下忽略 */
           }
         }
-        if (!visitBox || !visitValue) return;
-        visitValue.textContent = data.value.toLocaleString();
-        visitBox.style.display = "inline";
+        if (todayBox) todayBox.textContent = daily ? daily.value.toLocaleString() : "—";
+        if (totalBox) totalBox.textContent = total ? total.value.toLocaleString() : "—";
+        if (visitBox) visitBox.style.display = "inline";
       })
       .catch(() => {});
   }
