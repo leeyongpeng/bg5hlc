@@ -3,8 +3,8 @@
 
 和 export_design.py 的区别：
 - 只导出 qso.html；
-- 数据 = 真实日志（data/qso.csv）+ 演示日志（demo/qso.csv），
-  这样既能看真实那张带长备注的 BG5BGO 卡片，也能看多条卡片的列表布局；
+- 数据 = 真实日志（data/qso/）+ 演示日志（demo/qso/），
+  这样既能看真实那张带长备注的 BG5GXT 卡片，也能看多条卡片的列表布局；
 - 单文件内联 CSS / JS / 字体 / favicon，双击打开，不发网络请求；
 - 搜索、波段/模式筛选、排序、主题切换都能直接操作。
 
@@ -16,8 +16,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import sys
 from pathlib import Path
 
@@ -36,8 +34,8 @@ BANNER = """<!--
   ────────────────────────────────────────────────────────────────
   · CSS / JS / 字体 / favicon 全部内联，双击就能打开，不依赖服务器。
   · 数据 = {real} 条真实通联 + {demo} 条演示通联：
-      第一条 BG5BGO 是真实记录，备注很长，用来检查长文本布局；
-      其余是演示记录，用来检查列表、两列/单列和筛选排序。
+      真实记录里有带长备注的 BG5GXT，用来检查长文本布局；
+      演示记录用来检查列表、两列/单列和筛选排序。
   · 搜索、波段/模式筛选、排序、主题切换（右上角按钮）都可以直接操作。
   · 想改布局，重点看 <style> 里这几段：
       .filter-bar                 搜索 / 波段 / 模式 / 排序
@@ -56,31 +54,6 @@ BANNER = """<!--
 """
 
 
-def _read_rows(path: Path) -> tuple[list[str], list[dict]]:
-    reader = csv.DictReader(io.StringIO(data.read_csv_text(path), newline=""))
-    return list(reader.fieldnames or []), list(reader)
-
-
-def _write_rows(path: Path, fields: list[str], rows: list[dict]) -> None:
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def _merged_rows(real: list[dict], demo: list[dict], fields: list[str]) -> list[dict]:
-    """真实记录排前面；按 日期+时间+呼号 去重。"""
-    merged: list[dict] = []
-    seen: set[tuple[str, str, str]] = set()
-    for row in real + demo:
-        key = (row.get("date", ""), row.get("time", ""), row.get("call", ""))
-        if key in seen:
-            continue
-        seen.add(key)
-        merged.append({field: row.get(field, "") for field in fields})
-    return merged
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="导出通联卡片页单文件设计稿")
     parser.add_argument("--out", default="qso-design.html", help="输出文件名（默认 qso-design.html）")
@@ -92,23 +65,15 @@ def main() -> int:
         except Exception:
             pass
 
-    demo_path = ROOT / "demo" / "qso.csv"
-    real_path = ROOT / "data" / "qso.csv"
-    backup = demo_path.read_bytes()
-
-    demo_fields, demo_rows = _read_rows(demo_path)
-    real_fields, real_rows = _read_rows(real_path)
-    fields = list(dict.fromkeys(demo_fields + real_fields))
-    if not fields:
-        raise SystemExit("两个 CSV 都没有表头，无法导出")
-    merged = _merged_rows(real_rows, demo_rows, fields)
+    real_rows = data.load_qso(ROOT / "data" / "qso")
+    demo_rows = data.load_qso(ROOT / "demo" / "qso")
+    merged = data.merge_rows([real_rows, demo_rows])
 
     try:
         print(f"· 合并数据：真实 {len(real_rows)} 条 + 演示 {len(demo_rows)} 条 → {len(merged)} 条")
-        _write_rows(demo_path, fields, merged)
 
         print("· 用合并数据构建 …")
-        build.main(ROOT, ["--demo"])
+        build.main(ROOT, ["--demo"], qso_rows=merged)
 
         dist = ROOT / "dist"
         source = dist / "qso.html"
@@ -132,7 +97,6 @@ def main() -> int:
         print(f"  体积：{target.stat().st_size / 1024:.0f} KB（字体、样式、脚本均已内联）")
         print("  双击打开即可改布局；搜索 / 筛选 / 排序 / 主题都能用。")
     finally:
-        demo_path.write_bytes(backup)
         print("\n· 恢复真实内容构建 …")
         build.main(ROOT, [])
 

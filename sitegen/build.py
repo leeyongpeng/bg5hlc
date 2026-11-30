@@ -113,7 +113,12 @@ def _render_language(ctx: render.Ctx, out: Path, lang: str) -> int:
     return written
 
 
-def main(root: Path, argv: list[str] | None = None) -> int:
+def main(root: Path, argv: list[str] | None = None, qso_rows: list[dict] | None = None) -> int:
+    """构建站点。
+
+    qso_rows 只给导出工具用：传入已合并好的通联（真实日志 + 演示数据），
+    不再从磁盘读日志。
+    """
     parser = argparse.ArgumentParser(prog="build.py", description="生成 BG5HLC 静态站点到 dist/")
     parser.add_argument("--serve", action="store_true", help="构建完成后启动本地预览服务器")
     parser.add_argument("--port", type=int, default=8080, help="本地预览端口（默认 8080）")
@@ -132,13 +137,13 @@ def main(root: Path, argv: list[str] | None = None) -> int:
 
     if demo:
         source = root / "demo"
-        qso_path = source / "qso.csv"
+        qso_dir = source / "qso"
         content_dir = source
     else:
-        qso_path = root / "data" / "qso.csv"
+        qso_dir = root / "data" / "qso"
         content_dir = root / "content"
 
-    rows = data.load_qso(qso_path)
+    rows = qso_rows if qso_rows is not None else data.load_qso(qso_dir)
     stats = data.stats(rows)
     cards = data.load_entries(content_dir / "qsl")
     sstv = data.load_entries(content_dir / "sstv")

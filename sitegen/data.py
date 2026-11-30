@@ -1,14 +1,25 @@
-"""数据层：通联日志（CSV）与内容条目（Markdown）的读取、归一化和统计。
+"""数据层：通联日志与内容条目的读取、归一化和统计。
+
+通联日志写在 `data/qso/` 下，一条通联一个 Markdown 文件：
+frontmatter 放字段，frontmatter 下面的正文当作备注。
+
+    ---
+    date: 2026-03-14
+    time: 08:42
+    call: JA1KWF
+    band: 20m
+    mode: SSB
+    ---
+    交换 QSL 卡片
 
 内容条目支持 `.en.md` 后缀的英文版本：
+
     content/qsl/ja1kwf.md      ← 中文
     content/qsl/ja1kwf.en.md   ← 英文（可选，缺字段就回退到中文）
 """
 
 from __future__ import annotations
 
-import csv
-import io
 import re
 from collections import Counter
 from datetime import date, datetime
@@ -36,7 +47,16 @@ MODE_CLASSES = {
     "PSK31": "psk", "PSK63": "psk",
 }
 
-CSV_ALIASES = {
+# 一条通联的字段顺序；写回 Markdown（导入工具 / 后续录入工具）时按这个顺序排。
+QSO_FIELDS = (
+    "date", "time", "call", "freq", "uplink", "offset", "ctcss", "band", "mode",
+    "rst_sent", "rst_rcvd", "power", "dxcc", "qth", "my_qth", "grid",
+    "rig", "antenna", "their_rig", "their_power", "their_antenna",
+    "their_height", "my_height",
+)
+
+# 字段别名：英文旧表头、常见写法、中文键名都认。
+FIELD_ALIASES = {
     "qso_date": "date",
     "date_utc": "date",
     "utc_date": "date",
@@ -102,6 +122,41 @@ CSV_ALIASES = {
     "comment": "notes",
     "note": "notes",
     "remark": "notes",
+    # 中文键名
+    "日期": "date",
+    "时间": "time",
+    "呼号": "call",
+    "频率": "freq",
+    "下行": "freq",
+    "下行频率": "freq",
+    "上行": "uplink",
+    "上行频率": "uplink",
+    "频差": "offset",
+    "亚音": "ctcss",
+    "波段": "band",
+    "模式": "mode",
+    "发射报告": "rst_sent",
+    "接收报告": "rst_rcvd",
+    "功率": "power",
+    "国家": "dxcc",
+    "地点": "qth",
+    "对方_qth": "qth",
+    "对方qth": "qth",
+    "对方地点": "qth",
+    "本台_qth": "my_qth",
+    "本台qth": "my_qth",
+    "本台地点": "my_qth",
+    "网格": "grid",
+    "设备": "rig",
+    "本台设备": "rig",
+    "天线": "antenna",
+    "本台天线": "antenna",
+    "对方设备": "their_rig",
+    "对方功率": "their_power",
+    "对方天线": "their_antenna",
+    "对方高度": "their_height",
+    "本台高度": "my_height",
+    "备注": "notes",
 }
 
 
@@ -124,7 +179,7 @@ def parse_date(raw) -> date | None:
 def normalize_time(raw) -> str:
     """把时间统一成 `HH:MM`。
 
-    Excel 保存 CSV 时可能写成 `9:52`、`09:52:00` 或纯数字 `0952`，
+    手写或旧日志可能写成 `9:52`、`09:52:00` 或纯数字 `0952`，
     统一补零，排序和「北京时间 / UTC」换算才不会被个别行漏掉。
     认不出来的原样返回，至少不会丢内容。
     """
@@ -161,11 +216,12 @@ def normalize_mode(raw) -> str:
     return MODE_GROUPS.get(text, text)
 
 
-def _canonical_row(raw: dict) -> dict:
+def canonical_row(raw: dict) -> dict:
+    """把任意写法的字段名转成统一的规范字段，并补齐派生字段。"""
     row: dict[str, str] = {}
     for key, value in raw.items():
         name = _text(key).lower().replace(" ", "_")
-        name = CSV_ALIASES.get(name, name)
+        name = FIELD_ALIASES.get(name, name)
         if name and name not in row:
             row[name] = _text(value)
 
@@ -199,40 +255,82 @@ def _canonical_row(raw: dict) -> dict:
     return row
 
 
-def read_csv_text(path: Path) -> str:
-    """读 CSV 文本：先按 UTF-8（可带 BOM），失败再按 GB18030。
+def _note_text(body: str) -> str:
+    """frontmatter 下面的正文当作备注：压成一行，卡片上按纯文本显示。"""
+    return " ".join(body.split())
 
-    Excel 中文版「另存为 → CSV（逗号分隔）」默认用系统 ANSI 编码（GBK），
-    这里兜一层，免得日志因为保存方式不同就整份读不出来。
+
+def _yaml_value(value) -> str:
+    """写回 frontmatter 时，给会被解析成列表/布尔的明文加引号。"""
+    text = _text(value)
+    if not text:
+        return ""
+    plain = text.lower() in ("true", "false", "yes", "no", "on", "off")
+    listy = text.startswith("[") and text.endswith("]")
+    if (plain or listy) and '"' not in text:
+        return f'"{text}"'
+    return text
+
+
+def qso_markdown(row: dict) -> str:
+    """把一条已归一化的通联写成 Markdown（导入工具用）。"""
+    lines = ["---"]
+    for field in QSO_FIELDS:
+        value = _yaml_value(row.get(field))
+        if value:
+            lines.append(f"{field}: {value}")
+    lines.append("---")
+    notes = _text(row.get("notes"))
+    if notes:
+        lines.extend(["", notes])
+    return "\n".join(lines) + "\n"
+
+
+def load_qso(folder: Path) -> list[dict]:
+    """读取 `data/qso/` 下的通联 Markdown；目录不存在时返回空列表。
+
+    以 `_` 开头的文件是模板，会被跳过；缺少 call 或日期不认识的文件会
+    打印一行提示后跳过，不影响其它记录。
     """
-    raw = path.read_bytes()
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("gb18030")
-
-
-def load_qso(path: Path) -> list[dict]:
-    """读取通联 CSV；文件不存在、只有表头或格式有误都返回空列表。"""
-    if not path.is_file():
+    if not folder.is_dir():
         return []
 
     rows: list[dict] = []
-    try:
-        reader = csv.DictReader(io.StringIO(read_csv_text(path), newline=""))
-        for raw in reader:
-            if not any(_text(v) for v in raw.values()):
-                continue
-            row = _canonical_row(raw)
-            if not row["call"] or not row["date_obj"]:
-                continue
-            rows.append(row)
-    except (csv.Error, UnicodeDecodeError) as exc:
-        print(f"  ! 读取 {path.name} 失败：{exc}")
-        return []
+    for path in sorted(folder.glob("*.md")):
+        if path.name.startswith("_"):
+            continue
+        try:
+            raw = path.read_text(encoding="utf-8-sig")
+        except OSError as exc:
+            print(f"  ! 无法读取 {path.name}：{exc}")
+            continue
+        meta, body = frontmatter.parse(raw)
+        row = canonical_row(meta)
+        if not row["call"] or not row["date_obj"]:
+            print(f"  ! 跳过 {path.name}：缺少 call 或 date，或日期格式不认识")
+            continue
+        if not row["notes"]:
+            row["notes"] = _note_text(body)
+        row["source"] = path.name
+        rows.append(row)
 
     rows.sort(key=lambda r: (r["date_obj"], r["time"]), reverse=True)
     return number_contacts(rows)
+
+
+def merge_rows(groups: list[list[dict]]) -> list[dict]:
+    """合并几组已归一化的通联（真实日志 + 演示数据），按 日期+时间+呼号 去重。"""
+    merged: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    for group in groups:
+        for row in group:
+            key = (row["date"], row["time"], row["call"])
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(row)
+    merged.sort(key=lambda r: (r["date_obj"] or date.min, r["time"]), reverse=True)
+    return number_contacts(merged)
 
 
 def number_contacts(rows: list[dict]) -> list[dict]:

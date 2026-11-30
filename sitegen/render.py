@@ -4,7 +4,7 @@
 每种语言只出现自己的文字，不再同屏双语。
 
 视觉稿：preview/bg5hlc-v3.html（v3 皮肤）。本模块只负责把真实数据
-（site.config.json / data/qso.csv / content/）填进这套版式。
+（site.md / data/qso/*.md / content/）填进这套版式。
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 import re
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 from . import __version__, data
 from . import strings as S
@@ -41,8 +42,8 @@ ICONS = {
     "sstv": '<svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-7 7"/></svg>',
     "notes": '<svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>',
     "wave": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 12h3l2-6 3 12 3-9 2 6h3l2-4h2"/></svg>',
-    "sun": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>',
-    "moon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5z"/></svg>',
+    "sun": '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0h32v32H0z" fill="none"/><path fill="#ff822d" d="M13.638 3.202a2.936 2.936 0 0 1 4.724 0a2.94 2.94 0 0 0 3.25 1.055a2.936 2.936 0 0 1 3.822 2.778a2.94 2.94 0 0 0 2.008 2.763a2.936 2.936 0 0 1 1.46 4.494a2.94 2.94 0 0 0 0 3.416a2.936 2.936 0 0 1-1.46 4.494a2.94 2.94 0 0 0-2.008 2.763a2.936 2.936 0 0 1-3.823 2.778a2.94 2.94 0 0 0-3.249 1.055a2.936 2.936 0 0 1-4.724 0a2.94 2.94 0 0 0-3.25-1.055a2.936 2.936 0 0 1-3.822-2.778a2.94 2.94 0 0 0-2.008-2.763a2.936 2.936 0 0 1-1.46-4.494a2.94 2.94 0 0 0 0-3.416a2.936 2.936 0 0 1 1.46-4.494a2.94 2.94 0 0 0 2.008-2.763a2.936 2.936 0 0 1 3.823-2.778a2.94 2.94 0 0 0 3.249-1.055"/><path fill="#fcd53f" d="M25.062 21.232c-2.89 5.005-9.29 6.72-14.294 3.83s-6.72-9.29-3.83-14.294s9.29-6.72 14.294-3.83s6.72 9.29 3.83 14.294"/></svg>',
+    "moon": '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0h32v32H0z" fill="none"/><path fill="#fcd53f" d="M23.41 5.632c.5 2.04.56 4.26.02 6.56c-1.26 5.33-5.64 9.51-11.02 10.48c-2.91.53-5.68.13-8.09-.92c-.56-.25-1.09.39-.8.93c2.65 4.88 8.11 8 14.22 7.19c6.23-.83 11.22-5.91 11.97-12.15c.6-5.18-1.6-9.86-5.28-12.75c-.47-.36-1.16.08-1.02.66"/><path fill="#f9c23c" d="M27.87 12.562a1.57 1.57 0 1 1-3.14 0a1.57 1.57 0 0 1 3.14 0m-12.92 12.88a1.57 1.57 0 1 1-3.14 0a1.57 1.57 0 0 1 3.14 0m11.85-6.47a.99.99 0 1 0 0-1.98a.99.99 0 0 0 0 1.98m-2 3.01a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/></svg>',
 }
 
 VIA_LABELS = {
@@ -109,7 +110,7 @@ def _rst(row: dict) -> str:
 
 
 def _qso_when(date_txt: str, time_txt: str, lang: str) -> str:
-    """通联时间：CSV 里填的是**北京时间**（UTC+8），英文页面换算成 UTC 显示。"""
+    """通联时间：日志里填的是**北京时间**（UTC+8），英文页面换算成 UTC 显示。"""
     if not time_txt:
         return date_txt
     if date_txt:
@@ -175,16 +176,6 @@ class Ctx:
             return self.cfg.get("qsl_via_en") or self.cfg.get("qsl_via") or ""
         return self.cfg.get("qsl_via") or ""
 
-    def zone(self) -> str:
-        """PM00 · CQ 24 · ITU 44"""
-        cfg = self.cfg
-        grid = cfg.get("grid", "")
-        cq = cfg.get("cq_zone", "")
-        itu = cfg.get("itu_zone", "")
-        return " · ".join(
-            x for x in (grid, f"CQ {cq}" if cq else "", f"ITU {itu}" if itu else "") if x
-        )
-
 
 # ── 版面 ─────────────────────────────────────────────────
 
@@ -207,7 +198,7 @@ def _header(ctx: Ctx, lang: str, active: str, prefix: str, page_path: str) -> st
         )
     other = S.other(lang)
     switch_target = url(prefix, ("en/" if lang == "zh" else "") + page_path)
-    switch_label = "EN" if lang == "zh" else "中文"
+    switch_label = "English" if lang == "zh" else "中文"
     theme_label = t(lang, "theme.v2_light")
     return (
         '<header class="site-header">'
@@ -271,6 +262,19 @@ def layout(
             f'<link rel="alternate" hreflang="en" href="{esc(base + "/en/" + page_path)}">'
         )
 
+    # 访问人次用 Abacus（abacus.jasoncameron.dev）的显式 key：
+    # 线上每次页面访问 +1；本地预览只读取当前数字，不计数。
+    site_url = urlparse(str(cfg.get("url") or ""))
+    counter_meta = ""
+    if site_url.hostname:
+        slug = re.sub(
+            r"[^a-z0-9]+", "-", f"{site_url.hostname}{site_url.path}".lower()
+        ).strip("-")
+        counter_meta = (
+            f'<meta name="site-counter" content="bg5hlc/{esc(slug)}">'
+            f'<meta name="site-host" content="{esc(site_url.hostname)}">'
+        )
+
     footer_meta = f"<!-- built {esc(ctx.built_at)} · bg5hlc-sitegen {__version__} -->"
     return f"""<!doctype html>
 {footer_meta}
@@ -283,6 +287,7 @@ def layout(
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f2eb">
 <meta name="generator" content="bg5hlc-sitegen {__version__} · built {esc(ctx.built_at)}">
+{counter_meta}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{esc(callsign)}">
 <meta property="og:title" content="{esc(title)}">
@@ -354,31 +359,28 @@ def _spec(label: str, value: str) -> str:
     return f"<div><span>{esc(label)}</span><strong>{esc(value)}</strong></div>"
 
 
-def _terminal(lang: str) -> str:
-    return (
-        '<div class="ascii-terminal">'
-        '<div class="terminal-header">'
-        '<div class="terminal-dots"><i></i><i></i><i></i>'
-        '<span style="margin-left:6px;">HF SKY-WAVE SIMULATOR · 7.030 MHz</span></div>'
-        '<div class="terminal-actions">'
-        '<button type="button" class="t-btn" id="ascii-speed" '
-        f'data-slow="1.0x" data-fast="2.0x">1.0x</button>'
-        f'<button type="button" class="t-btn" id="ascii-pause" '
-        f'data-pause="{esc(t(lang, "home.v2_pause"))}" data-play="{esc(t(lang, "home.v2_play"))}">'
-        f'{esc(t(lang, "home.v2_pause"))}</button>'
-        f'<button type="button" class="t-btn" id="ascii-step">{esc(t(lang, "home.v2_step"))}</button>'
-        "</div></div>"
-        '<div class="ascii-viewport"><pre class="ascii-canvas" id="ascii-canvas"></pre></div>'
-        '<div class="terminal-footer">'
-        '<span id="ascii-status">01/16 · STANDBY · 7.030 MHz CW</span>'
-        "<strong id=\"ascii-swr\">SWR 1.1:1 · RX</strong>"
-        "</div></div>"
-    )
-
-
 def _qrz_url(ctx: Ctx) -> str:
     callsign = str(ctx.cfg.get("callsign") or "").strip().upper()
     return f"https://www.qrz.com/db/{callsign}" if callsign else "https://www.qrz.com/"
+
+
+def _qrz_logbook_url(ctx: Ctx) -> str:
+    """QRZ 日志状态页地址；换呼号时跟着 site.md 的 callsign 自动变。"""
+    callsign = str(ctx.cfg.get("callsign") or "").strip().upper()
+    return f"https://logbook.qrz.com/lbstat/{callsign}/" if callsign else "https://logbook.qrz.com/"
+
+
+def _home_qrz(ctx: Ctx, lang: str) -> str:
+    """首页首屏右侧的 QRZ 日志状态卡片（原先的 ASCII 动画位置）。"""
+    callsign = str(ctx.cfg.get("callsign") or "").strip()
+    logbook_url = _qrz_logbook_url(ctx)
+    return (
+        '<div class="qrz-home">'
+        f'<iframe src="{esc(logbook_url)}" '
+        f'title="{esc(S.fmt(lang, "qrz.iframe_title", call=callsign))}" '
+        'width="640" height="500" frameborder="0" scrolling="yes" loading="lazy"></iframe>'
+        "</div>"
+    )
 
 
 def _link_qrz(ctx: Ctx, text: str) -> str:
@@ -405,67 +407,30 @@ def _contact_info_line(label: str, value_html: str) -> str:
     )
 
 
-def _overview(ctx: Ctx, lang: str) -> str:
+def _hero_qsl(ctx: Ctx, lang: str) -> str:
+    """首页呼号卡里的 QSL 联系信息（原来「QSL 交换与联系」卡片的内容）。"""
     cfg = ctx.cfg
-    stats = ctx.stats
-    zone = ctx.zone()
-
-    modes = " / ".join(name for name, _count in stats["modes"][:5])
-    qrz_link = (
-        f'<a class="qsl-info-link" href="{esc(_qrz_url(ctx))}" '
-        f'target="_blank" rel="noopener">QRZ.com</a>'
-    )
-
-    station = "".join(
-        f'<div class="info-line"><span>{esc(label)}</span><strong>{value}</strong></div>'
-        for label, value in (
-            (t(lang, "home.v3_country"), esc(ctx.country(lang))),
-            (t(lang, "op.grid"), esc(zone) or "—"),
-            (t(lang, "home.v3_modes"), esc(modes) or "—"),
-            (t(lang, "home.v3_qsl_info"), qrz_link),
-        )
-    )
-
-    pills = "".join(
-        f'<span class="s-pill">{esc(label)} <b>{esc(value)}</b></span>'
-        for label, value in (
-            (t(lang, "stat.total"), str(stats["total"])),
-            (t(lang, "stat.dxcc_entity"), str(stats["dxcc"])),
-            (t(lang, "stat.paper_qsl"), str(len(ctx.cards))),
-            (t(lang, "stat.sstv_images"), str(len(ctx.sstv))),
-        )
-    )
-
-    contact = ""
+    lines = ""
     recipient = str(cfg.get("callsign") or "").strip()
     if recipient:
-        contact += _contact_info_line(t(lang, "home.qsl_recipient"), esc(recipient))
+        lines += _contact_info_line(t(lang, "home.qsl_recipient"), esc(recipient))
     phone = str(cfg.get("phone") or "").strip()
     if phone:
-        contact += _contact_info_line(t(lang, "home.qsl_phone"), esc(phone))
+        lines += _contact_info_line(t(lang, "home.qsl_phone"), esc(phone))
     address = ctx.qsl_address(lang)
     if address:
-        contact += _contact_info_line(t(lang, "home.qsl_address"), esc(address))
+        lines += _contact_info_line(t(lang, "home.qsl_address"), esc(address))
     email = str(cfg.get("email") or "").strip()
     if email:
-        contact += _contact_info_line(t(lang, "home.qsl_email"), esc(email))
+        lines += _contact_info_line(t(lang, "home.qsl_email"), esc(email))
 
+    if not lines:
+        return ""
     return (
-        f'<section class="console-strip" aria-label="{esc(t(lang, "home.v3_overview"))}">'
-        '<div class="strip-card">'
-        f'<div class="strip-head">{esc(t(lang, "home.v3_station"))} <span>STATION</span></div>'
-        f'<div class="info-lines">{station}</div>'
+        '<div class="hero-qsl">'
+        f'<div class="hero-qsl-head">{esc(t(lang, "home.v3_contact"))} <span>QSL &amp; CONTACT</span></div>'
+        f'<div class="info-lines qsl-contact-lines">{lines}</div>'
         "</div>"
-        '<div class="strip-card">'
-        f'<div class="strip-head">{esc(t(lang, "home.v3_logbook"))} <span>LOGBOOK</span></div>'
-        f'<div class="logbook-pills">{pills}</div>'
-        "</div>"
-        '<div class="strip-card">'
-        f'<div class="strip-head">{esc(t(lang, "home.v3_contact"))} <span>QSL &amp; CONTACT</span></div>'
-        '<div class="strip-card-body">'
-        f'<div class="info-lines qsl-contact-lines">{contact}</div>'
-        "</div></div>"
-        "</section>"
     )
 
 
@@ -626,12 +591,12 @@ def _home_qsl(ctx: Ctx, lang: str, prefix: str) -> str:
 def page_home(ctx: Ctx, lang: str, prefix: str, page_path: str) -> str:
     cfg = ctx.cfg
     callsign = cfg.get("callsign", "")
-    zone = ctx.zone()
     latest = ctx.rows[0] if ctx.rows else {}
     latest_text = " · ".join(
         x for x in (latest.get("call", ""), latest.get("date", "")) if x
     )
     monitor = str(cfg.get("monitor") or "").strip()
+    visits = S.fmt(lang, "home.v3_visits", n='<b id="site-visit-count">—</b>')
 
     specs = "".join(
         [
@@ -648,7 +613,8 @@ def page_home(ctx: Ctx, lang: str, prefix: str, page_path: str) -> str:
         "<div>"
         '<div class="hero-top-row">'
         f'<div class="hero-status"><i class="pulse-dot"></i>{esc(t(lang, "home.v3_status"))}</div>'
-        f'<span class="hero-qth-tag">{esc(zone)}</span>'
+        f'<span class="hero-visits" id="site-visits" '
+        f'title="{esc(t(lang, "home.v3_visits_title"))}">{visits}</span>'
         "</div>"
         '<div class="hero-call-copy">'
         '<h1 class="hero-call">'
@@ -661,11 +627,12 @@ def page_home(ctx: Ctx, lang: str, prefix: str, page_path: str) -> str:
         "</div>"
         f'<p class="hero-subtitle">{esc(ctx.tagline(lang))}</p>'
         "</div>"
-        f'<div class="hero-specs">{specs}</div>'
+        '<div class="hero-foot">'        f'<div class="hero-specs">{specs}</div>'
+        f"{_hero_qsl(ctx, lang)}"
         "</div>"
-        f"{_terminal(lang)}"
+        "</div>"
+        f"{_home_qrz(ctx, lang)}"
         "</section>"
-        f"{_overview(ctx, lang)}"
         '<section class="section-block" id="station">'
         '<div class="section-bar"><div class="section-heading">'
         f'<h2>{esc(t(lang, "home.station_gear"))}</h2><span>RIG &amp; ANTENNA</span>'
@@ -901,8 +868,24 @@ def page_qso(ctx: Ctx, lang: str, prefix: str, page_path: str) -> str:
     if not ctx.rows:
         extra = (
             f'<p class="empty-hint-v2">{esc(t(lang, "empty.qso_hint"))}</p>'
-            '<pre class="empty-code">date,time,call,freq,uplink,offset,ctcss,band,mode,rst_sent,rst_rcvd,power,dxcc,qth,my_qth,grid,rig,antenna,their_rig,their_power,their_antenna,their_height,my_height,notes\n'
-            "2026-03-14,08:42,JA1KWF,14.270,,,,20m,SSB,59,59,100,Japan,Tokyo,Hangzhou,PM95,IC-7300,DP,,,,,,\"交换 QSL 卡片\"</pre>"
+            '<pre class="empty-code">---\n'
+            "date: 2026-03-14\n"
+            "time: 08:42\n"
+            "call: JA1KWF\n"
+            "band: 20m\n"
+            "mode: SSB\n"
+            "freq: 14.270\n"
+            'rst_sent: "59"\n'
+            'rst_rcvd: "59"\n'
+            "power: 100\n"
+            "dxcc: Japan\n"
+            "qth: Tokyo\n"
+            "my_qth: Hangzhou\n"
+            "grid: PM95\n"
+            "rig: IC-7300\n"
+            "antenna: 20m 偶极\n"
+            "---\n\n"
+            "交换 QSL 卡片</pre>"
             f'<p class="empty-hint-v2">{esc(t(lang, "empty.qso_note"))}</p>'
         )
         content = empty_state(

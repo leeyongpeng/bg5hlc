@@ -17,9 +17,7 @@ CSS / JS / 字体 / 图标 / 图片全部内联，双击打开、断网也能用
 from __future__ import annotations
 
 import argparse
-import csv
 import html as html_lib
-import io
 import re
 import sys
 from pathlib import Path
@@ -257,30 +255,13 @@ def _nav_html() -> str:
     return f'<nav class="nav-tabs" aria-label="nav">{"".join(items)}</nav>'
 
 
-def _merged_qso_rows(demo_path: Path, real_path: Path) -> None:
+def _merged_qso_rows() -> list[dict]:
     """真实日志排在演示数据前面，按 日期 + 时间 + 呼号 去重。"""
-
-    def read(path: Path) -> tuple[list[str], list[dict]]:
-        reader = csv.DictReader(io.StringIO(data.read_csv_text(path), newline=""))
-        return list(reader.fieldnames or []), list(reader)
-
-    demo_fields, demo_rows = read(demo_path)
-    real_fields, real_rows = read(real_path)
-    fields = list(dict.fromkeys(demo_fields + real_fields))
-    if not fields:
-        raise SystemExit("两个 CSV 都没有表头，无法导出")
-    merged: list[dict] = []
-    seen: set[tuple[str, str, str]] = set()
-    for row in real_rows + demo_rows:
-        key = (row.get("date", ""), row.get("time", ""), row.get("call", ""))
-        if key in seen:
-            continue
-        seen.add(key)
-        merged.append({field: row.get(field, "") for field in fields})
-    with demo_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(merged)
+    real_rows = data.load_qso(ROOT / "data" / "qso")
+    demo_rows = data.load_qso(ROOT / "demo" / "qso")
+    merged = data.merge_rows([real_rows, demo_rows])
+    print(f"· 合并数据：真实 {len(real_rows)} 条 + 演示 {len(demo_rows)} 条 → {len(merged)} 条")
+    return merged
 
 
 def _patch_inlined_js(bundle: str) -> str:
@@ -305,14 +286,11 @@ def main() -> int:
         except Exception:
             pass
 
-    demo_path = ROOT / "demo" / "qso.csv"
-    real_path = ROOT / "data" / "qso.csv"
-    backup = demo_path.read_bytes()
+    rows = _merged_qso_rows()
 
     try:
-        _merged_qso_rows(demo_path, real_path)
         print("· 合并真实通联日志与演示数据，构建演示站点 …")
-        build.main(ROOT, ["--demo"])
+        build.main(ROOT, ["--demo"], qso_rows=rows)
 
         dist = ROOT / "dist"
         qsl_html = _text(dist / "qsl.html")
@@ -359,7 +337,6 @@ def main() -> int:
         print(f"  体积：{size_mb:.1f} MB（页面、样式、脚本、字体、图片全部内联）")
         print("  双击打开：顶部导航切换页面，搜索 / 筛选 / 排序 / 灯箱 / 主题都能用。")
     finally:
-        demo_path.write_bytes(backup)
         print("\n· 恢复真实内容构建 …")
         build.main(ROOT, [])
 
